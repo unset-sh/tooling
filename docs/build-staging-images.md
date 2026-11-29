@@ -60,6 +60,7 @@ On 2026-11-23 Alex decided: one shared workflow in tooling, with a thin caller i
 | `platform` | `linux/amd64` | The one platform built: `linux/amd64` on `ubuntu-24.04`, or `linux/arm64` on `ubuntu-24.04-arm`. Anything else fails. |
 | `read-packages` | `false` | Hand the run's token, which can read packages, to the build as the BuildKit secret `github_packages_token`. Set it only when the Dockerfile installs `@unset-sh` packages from GitHub Packages. |
 | `timeout-minutes` | `30` | How long the build job may run. |
+| `runs-on` | `"ubuntu-24.04"` | The runner for an amd64 build and the publish job, as JSON: a label or a list such as `["self-hosted", "unset-ci"]`. An arm64 build stays on `ubuntu-24.04-arm`. |
 
 The registry and `unset-sh/staging/` prefix stay fixed, and images are still pushed only by digest. Both jobs reject an `image-name` containing a slash, dot, tag, digest, whitespace or shell syntax before any checkout. Inputs reach shell scripts through environment variables, as [GitHub recommends](https://docs.github.com/en/actions/reference/security/secure-use#using-an-intermediate-environment-variable), and are never evaluated as shell code. Build context and Dockerfile paths must be plain relative paths inside the repository, reached without a symbolic link.
 

@@ -15,6 +15,12 @@ name: check
 on:
   workflow_call:
     inputs:
+      runs-on:
+        description: >-
+          The runner for the job, as JSON: a label such as `"ubuntu-24.04"` or a list such as
+          `["self-hosted", "unset-ci"]`. A self-hosted runner must give each job its own Docker daemon.
+        type: string
+        default: '"ubuntu-24.04"'
       install:
         description: Run `bun install --frozen-lockfile --ignore-scripts` from the committed bun.lock before the check. Leave off for a repository with no dependencies.
         type: boolean
@@ -61,7 +67,7 @@ defaults:
 jobs:
   check:
     name: Check
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     permissions:
       contents: read

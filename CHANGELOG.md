@@ -5,6 +5,8 @@ approved release raises `package.json` and renames the heading to that version.
 
 ## Unreleased
 
+- The check, PR policy, branch policy and staging image workflows take an optional `runs-on` input (JSON), so a caller can run them on its own runners. The default stays `"ubuntu-24.04"`.
+
 - **App image names for monorepos:** `image-staging.yml` takes an optional `image-name`, validated in both
   jobs as lower-case letters and digits with single dashes between groups. `api` and `web` select
   `ghcr.io/unset-sh/staging/api` and `/web`; omitted or empty, the input preserves the calling repository's
