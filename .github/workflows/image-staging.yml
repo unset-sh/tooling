@@ -75,6 +75,12 @@ on:
         description: How long the build job may run.
         type: number
         default: 30
+      runs-on:
+        description: >-
+          The runner for the amd64 build and the publish job; an arm64 build stays on `ubuntu-24.04-arm`, as JSON: a label such as `"ubuntu-24.04"` or a list such as
+          `["self-hosted", "unset-ci"]`. A self-hosted runner must give each job its own Docker daemon.
+        type: string
+        default: '"ubuntu-24.04"'
     outputs:
       digest:
         description: The pushed image's digest, sha256:<64 hex>.
@@ -93,7 +99,7 @@ jobs:
   build:
     name: Build the image
     # One native runner per platform, so no emulator runs the build. An unknown platform fails the first step.
-    runs-on: ${{ inputs.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    runs-on: ${{ inputs.platform == 'linux/arm64' && 'ubuntu-24.04-arm' || fromJSON(inputs.runs-on) }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     # packages: read is held by every build's token, because a job's permissions cannot depend on an input, but the
     # token reaches the repository's code only when the caller sets read-packages (Alex, 2026-11-24: an opt-in read
@@ -251,7 +257,7 @@ jobs:
   publish:
     name: Push and attest the image
     needs: build
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 15
     permissions:
       contents: read

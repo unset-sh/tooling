@@ -20,7 +20,7 @@ const granted = (job) => {
 
 test("the workflow can only be called, and its image name defaults empty and its inputs leave the registry and channel out", () => {
   assert.equal(topLevel(workflow, "on").split("\n").filter((line) => /^ {2}\S/.test(line)).join(), "  workflow_call:");
-  assert.deepEqual(inputsOf(workflow), ["image-name", "context", "dockerfile", "platform", "read-packages", "timeout-minutes"]);
+  assert.deepEqual(inputsOf(workflow), ["image-name", "context", "dockerfile", "platform", "read-packages", "timeout-minutes", "runs-on"]);
   assert.match(workflow, /image-name:\n\s+description: [^\n]*\n\s+type: string\n\s+default: ""/);
   for (const job of Object.values(jobs)) assert.ok(steps(job)[0].includes("IMAGE_NAME: ${{ inputs.image-name }}"));
   assert.match(workflow, /^permissions: \{\}$/m);

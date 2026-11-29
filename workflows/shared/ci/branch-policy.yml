@@ -3,6 +3,12 @@ name: branch-policy
 on:
   workflow_call:
     inputs:
+      runs-on:
+        description: >-
+          The runner for the job, as JSON: a label such as `"ubuntu-24.04"` or a list such as
+          `["self-hosted", "unset-ci"]`. A self-hosted runner must give each job its own Docker daemon.
+        type: string
+        default: '"ubuntu-24.04"'
       pull-request:
         type: string
         default: ""
@@ -23,7 +29,7 @@ permissions: {}
 jobs:
   policy:
     name: Validate branch policy
-    runs-on: ubuntu-24.04
+    runs-on: ${{ fromJSON(inputs.runs-on) }}
     timeout-minutes: 5
     permissions: {}
     steps:
