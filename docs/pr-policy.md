@@ -68,7 +68,8 @@ consumer code and needs no stored secret or write permission. Fork PRs may be in
 out their code; an unavailable read fails visibly.
 
 Automated PR event handling follows GitHub's token restrictions. This workflow accepts `pull_request`
-events only; it does not yet supply a manual-dispatch validation contract. Do not mark generated PRs ready
+events, and `merge_group` events from a merge queue (see [Use the workflows](use-workflows.md#with-a-merge-queue));
+it does not yet supply a manual-dispatch validation contract. Do not mark generated PRs ready
 using a fabricated event or an unrelated successful run.
 
 ## Recover a failed check

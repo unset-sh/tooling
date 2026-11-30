@@ -32,6 +32,23 @@ export function pullRequestIdentity(eventName, expectedRepository, event) {
   return identity;
 }
 
+// A merge-queue entry carries no pull request: GitHub admits a pull request to the queue only after
+// it has passed every required check, this one included (docs.github.com, "Managing a merge queue").
+// The entry is checked for what it does carry: this repository, a branch target and GitHub's queue ref.
+export function mergeGroupIdentity(eventName, expectedRepository, event) {
+  if (eventName !== 'merge_group') throw new PolicyError('Merge-group checks require a merge_group event');
+  if (!repository(expectedRepository) || event?.repository?.full_name !== expectedRepository) {
+    throw new PolicyError('Invalid merge-group repository');
+  }
+  const group = event.merge_group;
+  const base = /^refs\/heads\/([A-Za-z0-9._/-]{1,200})$/.exec(group?.base_ref ?? '')?.[1];
+  if (!base || base.includes('..') || typeof group.head_ref !== 'string' ||
+      !group.head_ref.startsWith(`refs/heads/gh-readonly-queue/${base}/`) || !sha(group.head_sha)) {
+    throw new PolicyError('Invalid merge-group base, queue ref or head');
+  }
+  return { repository: expectedRepository, base, head: group.head_sha };
+}
+
 // The template is a small Markdown form, not an executable configuration. Ignore
 // comments and fenced/indented examples so they cannot fill in an unanswered field.
 function formText(body) {
@@ -134,12 +151,17 @@ if (startedAsScript(import.meta.url)) {
     const stat = lstatSync(path);
     if (!stat.isFile() || stat.size > maximumResponse) throw new PolicyError('Invalid pull-request event file');
     const event = JSON.parse(readFileSync(path, 'utf8'));
-    const identity = pullRequestIdentity(process.env.GITHUB_EVENT_NAME, process.env.GITHUB_REPOSITORY, event);
-    const problems = await checkPullRequest(identity, { token: process.env.GH_TOKEN });
-    if (problems.length) {
-      for (const problem of problems) console.error(`PR policy: ${problem}`);
-      process.exitCode = 1;
-    } else console.log('PR declarations and purpose label are present. Checks and independent review still determine merge readiness.');
+    if (process.env.GITHUB_EVENT_NAME === 'merge_group') {
+      mergeGroupIdentity(process.env.GITHUB_EVENT_NAME, process.env.GITHUB_REPOSITORY, event);
+      console.log('Queued merge group: each pull request in it passed this check before it could join the queue.');
+    } else {
+      const identity = pullRequestIdentity(process.env.GITHUB_EVENT_NAME, process.env.GITHUB_REPOSITORY, event);
+      const problems = await checkPullRequest(identity, { token: process.env.GH_TOKEN });
+      if (problems.length) {
+        for (const problem of problems) console.error(`PR policy: ${problem}`);
+        process.exitCode = 1;
+      } else console.log('PR declarations and purpose label are present. Checks and independent review still determine merge readiness.');
+    }
   } catch (error) {
     // Never include API bodies, PR text or credentials in error output.
     console.error(`PR policy: ${error instanceof PolicyError ? error.message : 'Unable to read or validate pull-request data'}`);

@@ -16,7 +16,7 @@ test('PR policy is a read-only reusable check with no pull-request checkout', ()
   assert.match(workflow, /repository: \$\{\{ job\.workflow_repository \}\}/);
   assert.match(workflow, /ref: \$\{\{ job\.workflow_sha \}\}/);
   assert.match(workflow, /persist-credentials: false/);
-  assert.match(workflow, /\[ "\$EVENT_NAME" != pull_request \]/);
+  assert.match(workflow, /\{ \[ "\$EVENT_NAME" != pull_request \] && \[ "\$EVENT_NAME" != merge_group \]; \}/);
   assert.match(workflow, /\[ "\$WORKFLOW_REPOSITORY" != unset-sh\/tooling \]/);
   assert.match(workflow, /bun tooling\/scripts\/pr-policy\.mjs/);
   assert.doesNotMatch(workflow, /npm (ci|install|exec)|inputs\.check|inputs\.command/);

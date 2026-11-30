@@ -20,8 +20,8 @@ jobs:
           WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
           WORKFLOW_SHA: ${{ job.workflow_sha }}
         run: |
-          if [ "$EVENT_NAME" != pull_request ] || [ "$WORKFLOW_REPOSITORY" != unset-sh/tooling ] || ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            echo '::error::Expected a pull-request event and an exact central tooling implementation.'
+          if { [ "$EVENT_NAME" != pull_request ] && [ "$EVENT_NAME" != merge_group ]; } || [ "$WORKFLOW_REPOSITORY" != unset-sh/tooling ] || ! [[ "$WORKFLOW_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo '::error::Expected a pull-request or merge-group event and an exact central tooling implementation.'
             exit 1
           fi
       - name: Check out only the reviewed central checks

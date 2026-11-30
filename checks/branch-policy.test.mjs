@@ -82,6 +82,37 @@ test("a missing or unknown flow fails closed", (t) => {
   }
 });
 
+function mergeGroup(base = "staging", head = `refs/heads/gh-readonly-queue/${base}/pr-9-${"a".repeat(40)}`) {
+  return { repository: { full_name: repository }, merge_group: {
+    base_ref: `refs/heads/${base}`, head_ref: head, head_sha: "b".repeat(40),
+  } };
+}
+
+test("a merge-queue entry into staging passes the staged flow, and into main only the main flow", (t) => {
+  assert.equal(run(t, mergeGroup("staging"), "merge_group").status, 0);
+  const promotion = run(t, mergeGroup("main"), "merge_group");
+  assert.equal(promotion.status, 1);
+  assert.match(promotion.stderr, /promote to main by pull request/);
+  assert.equal(run(t, mergeGroup("main"), "merge_group", "main").status, 0);
+  const wrong = run(t, mergeGroup("staging"), "merge_group", "main");
+  assert.equal(wrong.status, 1);
+  assert.match(wrong.stderr, /must target main/);
+  for (const flow of [null, "release"]) assert.match(run(t, mergeGroup(), "merge_group", flow).stderr, /Unknown branch flow/);
+});
+
+test("a merge-queue entry without its queue ref, head or repository fails closed", (t) => {
+  const invalid = [null, {}, { repository: { full_name: repository } }, mergeGroup("master"), mergeGroup("release"),
+    mergeGroup("staging", "refs/heads/feature"), mergeGroup("staging", `refs/heads/gh-readonly-queue/main/pr-9-${"a".repeat(40)}`)];
+  const noHead = mergeGroup();
+  delete noHead.merge_group.head_sha;
+  const otherRepository = mergeGroup();
+  otherRepository.repository.full_name = "other/example";
+  invalid.push(noHead, otherRepository, pullRequest());
+  for (const event of invalid) assert.equal(run(t, event, "merge_group").status, 1, JSON.stringify(event));
+  // A pull_request event shaped like a merge group is still checked as a pull request.
+  assert.equal(run(t, mergeGroup(), "pull_request").status, 1);
+});
+
 test("unsupported PR bases and non-PR events cannot satisfy the check", (t) => {
   assert.equal(run(t, pullRequest("master")).status, 1);
   assert.equal(run(t, pullRequest("release")).status, 1);
