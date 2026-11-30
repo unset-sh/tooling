@@ -99,6 +99,22 @@ without checking out or executing consumer code. Its `flow` input names the repo
 Missing event metadata, another base branch, a non-PR event or an unknown `flow` value fails the check. The
 generated-dispatch path for documentation imports and the organisation map does not read `flow`.
 
+### With a merge queue
+
+A required check must also run on `merge_group`, or a queued pull request waits for it forever
+([Managing a merge queue](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue)).
+GitHub admits a pull request to the queue only once it has passed every required check, so both
+policy checks have already run on the pull request itself. A queue entry names no pull request, so on
+`merge_group` the two checks verify what the entry carries:
+
+- branch policy: the queue targets `staging` in the `staged` flow, or `main` in the `main` flow, and its
+  head ref is GitHub's `gh-readonly-queue/<base>/` ref. A queue into `main` in the staged flow fails,
+  because a promotion's head branch cannot be checked from the entry; promote by pull request.
+- PR policy: the entry belongs to this repository, its head ref is the queue ref for its base, and its head
+  is an exact commit. Labels and declarations are not read again.
+
+Add `merge_group:` to both callers' `on:` block, next to `pull_request`.
+
 Install a small caller with a reviewed full tooling commit:
 
 ```yaml

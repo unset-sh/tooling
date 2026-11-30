@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkPullRequest, validatePullRequest, pullRequestIdentity } from './pr-policy.mjs';
+import { checkPullRequest, mergeGroupIdentity, validatePullRequest, pullRequestIdentity } from './pr-policy.mjs';
 
 const sha = 'a'.repeat(40);
 const body = `## What changes
@@ -78,6 +78,21 @@ test('only real pull-request events with bounded identity are accepted', () => {
     assert.throws(()=>pullRequestIdentity('pull_request',repository,event),/repository/);
   }
   assert.throws(()=>pullRequestIdentity('pull_request','unset-sh/tooling',{...event,number:13}),/number/);
+});
+
+test('a merge-queue entry is accepted only with this repository, a queue ref for its base and an exact head', () => {
+  const group=(change={})=>({repository:{full_name:'unset-sh/tooling'},merge_group:{base_ref:'refs/heads/staging',
+    head_ref:`refs/heads/gh-readonly-queue/staging/pr-12-${sha}`,head_sha:'c'.repeat(40),...change}});
+  assert.deepEqual(mergeGroupIdentity('merge_group','unset-sh/tooling',group()),{repository:'unset-sh/tooling',base:'staging',head:'c'.repeat(40)});
+  assert.throws(()=>mergeGroupIdentity('pull_request','unset-sh/tooling',group()),/merge_group/);
+  assert.throws(()=>mergeGroupIdentity('merge_group','unset-sh/other',group()),/repository/);
+  assert.throws(()=>mergeGroupIdentity('merge_group','unset-sh/tooling',{...group(),repository:{full_name:'other/tooling'}}),/repository/);
+  for (const change of [{base_ref:'staging'},{base_ref:'refs/heads/../main'},{base_ref:'refs/tags/staging'},
+    {head_ref:'refs/heads/feature'},{head_ref:`refs/heads/gh-readonly-queue/main/pr-12-${sha}`},{head_ref:5},
+    {head_sha:'main'},{head_sha:undefined}]) {
+    assert.throws(()=>mergeGroupIdentity('merge_group','unset-sh/tooling',group(change)),/merge-group/,JSON.stringify(change));
+  }
+  assert.throws(()=>mergeGroupIdentity('merge_group','unset-sh/tooling',{repository:{full_name:'unset-sh/tooling'}}),/merge-group/);
 });
 
 test('the API request is fixed, read-only, bounded and uses current metadata', async () => {

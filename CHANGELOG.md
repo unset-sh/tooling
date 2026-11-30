@@ -5,6 +5,11 @@ approved release raises `package.json` and renames the heading to that version.
 
 ## Unreleased
 
+- **Policy checks run in a merge queue:** `ci-branch-policy.yml` and `ci-pr-policy.yml` accept `merge_group`
+  events, so a repository can require them with a merge queue. A pull request passes both before it can join
+  the queue; on the queue entry they check its repository, target branch and GitHub's queue ref, and the
+  staged flow refuses a queue into `main`. Add `merge_group:` to both callers. `pull_request` behaviour is unchanged.
+
 - **App image names for monorepos:** `image-staging.yml` takes an optional `image-name`, validated in both
   jobs as lower-case letters and digits with single dashes between groups. `api` and `web` select
   `ghcr.io/unset-sh/staging/api` and `/web`; omitted or empty, the input preserves the calling repository's

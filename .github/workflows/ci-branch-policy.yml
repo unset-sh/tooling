@@ -45,35 +45,59 @@ jobs:
         run: |
           const { readFileSync } = require('node:fs');
           try {
-            if (process.env.GITHUB_EVENT_NAME !== 'pull_request') {
-              throw new Error('Branch policy requires a pull_request event.');
+            const eventName = process.env.GITHUB_EVENT_NAME;
+            if (eventName !== 'pull_request' && eventName !== 'merge_group') {
+              throw new Error('Branch policy requires a pull_request or merge_group event.');
             }
             let event;
             try { event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')); }
             catch { throw new Error('Cannot read valid pull request event JSON.'); }
             const repository = process.env.GITHUB_REPOSITORY;
-            const pr = event?.pull_request;
             const text = value => typeof value === 'string' && value.length > 0;
-            if (!text(repository) || event?.repository?.full_name !== repository ||
-                !text(pr?.base?.ref) || !text(pr?.head?.ref) ||
-                pr?.base?.repo?.full_name !== repository || !text(pr?.head?.repo?.full_name)) {
-              throw new Error('Missing or inconsistent pull request metadata.');
-            }
-            const flow = process.env.FLOW;
-            if (flow === 'main') {
-              if (pr.base.ref !== 'main') throw new Error('Pull requests must target main.');
-            } else if (flow === 'staged') {
-              if (pr.base.ref !== 'staging' && pr.base.ref !== 'main') {
-                throw new Error('Pull requests must target staging or main.');
+            if (eventName === 'merge_group') {
+              // A queue entry holds pull requests that already passed this check to join the queue
+              // (docs.github.com, "Managing a merge queue"). Its payload names no pull request or head
+              // branch, so it is checked for what it carries: the target branch and GitHub's queue ref.
+              // A promotion into main is never queued in the staged flow, because its head cannot be checked here.
+              const group = event?.merge_group;
+              const base = /^refs\/heads\/(staging|main)$/.exec(group?.base_ref ?? '')?.[1];
+              if (!text(repository) || event?.repository?.full_name !== repository || !base ||
+                  !text(group?.head_ref) || !group.head_ref.startsWith(`refs/heads/gh-readonly-queue/${base}/`) ||
+                  !/^[a-f0-9]{40}$/.test(group?.head_sha ?? '')) {
+                throw new Error('Missing or inconsistent merge group metadata.');
               }
-              if (pr.base.ref === 'main' &&
-                  (pr.head.ref !== 'staging' || pr.head.repo.full_name !== repository)) {
-                throw new Error('Only same-repository staging may promote to main.');
+              const flow = process.env.FLOW;
+              if (flow === 'main') {
+                if (base !== 'main') throw new Error('Pull requests must target main.');
+              } else if (flow === 'staged') {
+                if (base !== 'staging') throw new Error('Only a queue into staging is supported; promote to main by pull request.');
+              } else {
+                throw new Error('Unknown branch flow.');
               }
+              console.log('Branch policy passed for the queued merge group.');
             } else {
-              throw new Error('Unknown branch flow.');
+              const pr = event?.pull_request;
+              if (!text(repository) || event?.repository?.full_name !== repository ||
+                  !text(pr?.base?.ref) || !text(pr?.head?.ref) ||
+                  pr?.base?.repo?.full_name !== repository || !text(pr?.head?.repo?.full_name)) {
+                throw new Error('Missing or inconsistent pull request metadata.');
+              }
+              const flow = process.env.FLOW;
+              if (flow === 'main') {
+                if (pr.base.ref !== 'main') throw new Error('Pull requests must target main.');
+              } else if (flow === 'staged') {
+                if (pr.base.ref !== 'staging' && pr.base.ref !== 'main') {
+                  throw new Error('Pull requests must target staging or main.');
+                }
+                if (pr.base.ref === 'main' &&
+                    (pr.head.ref !== 'staging' || pr.head.repo.full_name !== repository)) {
+                  throw new Error('Only same-repository staging may promote to main.');
+                }
+              } else {
+                throw new Error('Unknown branch flow.');
+              }
+              console.log('Branch policy passed.');
             }
-            console.log('Branch policy passed.');
           } catch (error) {
             console.error(`::error::${error.message}`);
             process.exitCode = 1;
