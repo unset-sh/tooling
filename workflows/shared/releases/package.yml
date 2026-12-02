@@ -348,8 +348,9 @@ jobs:
           mkdir -p "$out/files"
           bun workflows/scripts/release-notes.mjs "repository/$DIRECTORY/CHANGELOG.md" "$VERSION" > "$out/notes.md"
           bun workflows/scripts/release-files.mjs list "$out/files" > "$RUNNER_TEMP/names.txt"
-          # The newest release of this package: with a tag prefix, other packages of the repository release too.
-          releases="$(gh release list --limit 100 --exclude-drafts --json tagName)"
+          # The newest release of this package: with a tag prefix, other packages of the repository release too, so
+          # read well past the newest hundred releases before filtering.
+          releases="$(gh release list --limit 1000 --exclude-drafts --json tagName)"
           last="$(jq -r --arg prefix "${TAG_PREFIX}v" '[.[] | select(.tagName | startswith($prefix))][0].tagName // ""' <<< "$releases")"
           if [ -z "$last" ]; then
             changes="the first release: all of main up to this commit"
