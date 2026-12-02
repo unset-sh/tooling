@@ -111,8 +111,19 @@ test("the plan refuses any start but a push to main, before anything else", () =
 
 test("the plan checks the release environment, the package and the changelog before anything is built", () => {
   assert.match(releaseJobs.plan, /bun workflows\/scripts\/release-gate\.mjs/);
-  assert.match(releaseJobs.plan, /^ {10}name="\$\(bun workflows\/scripts\/release-manifest\.mjs repository\/package\.json --npm-package --name\)"$/m);
-  assert.match(releaseJobs.plan, /bun workflows\/scripts\/release-notes\.mjs repository\/CHANGELOG\.md/);
+  assert.match(releaseJobs.plan, /^ {10}name="\$\(bun workflows\/scripts\/release-manifest\.mjs "repository\/\$DIRECTORY\/package\.json" --npm-package --name\)"$/m);
+  assert.match(releaseJobs.plan, /bun workflows\/scripts\/release-notes\.mjs "repository\/\$DIRECTORY\/CHANGELOG\.md"/);
+});
+
+test("the package folder and the tag prefix are checked before they name a path or a tag", () => {
+  const plan = releaseJobs.plan;
+  const check = plan.indexOf("name: The package folder and the tag prefix are plain names");
+  assert.ok(check !== -1, "the check is missing");
+  assert.ok(check < plan.indexOf("name: Check out the repository being released"), "the check comes before the checkout");
+  assert.match(plan, /\[\[ "\$DIRECTORY" == \*\.\.\* \|\| "\$DIRECTORY" == \*\/ \|\| "\$DIRECTORY" == \*\/\/\* \]\]/);
+  assert.match(plan, /\[\[ "\$TAG_PREFIX" =~ \^\(\[a-z0-9\]\[a-z0-9-\]\*-\)\?\$ \]\]/);
+  assert.match(plan, /^ {10}tag="\$\{TAG_PREFIX\}v\$version"$/m);
+  assert.match(plan, /^ {6}tag: \$\{\{ steps\.version\.outputs\.tag \}\}$/m);
 });
 
 test("every workflow runs on the exact Bun it names, with no Node and no npm command", () => {
@@ -176,9 +187,9 @@ test("no step hides a failed command inside an echo", () => {
 test("a tag is looked up by its whole name, in the plan and again before publishing", () => {
   // `git ls-remote <pattern>` also matches a longer name that ends the same way, such as x/refs/tags/v1.2.3.
   assert.doesNotMatch(release, /ls-remote --exit-code/);
-  assert.match(releaseJobs.plan, /if \[ "\$ref" = "refs\/tags\/v\$version" \]; then tagged=true; fi/);
-  assert.match(releaseJobs.publish, /if \[ "\$ref" = "refs\/tags\/v\$VERSION" \]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
-  assert.match(releaseJobs.publish, /gh api "repos\/\$GH_REPO\/commits\/tags\/v\$VERSION"/);
+  assert.match(releaseJobs.plan, /if \[ "\$ref" = "refs\/tags\/\$tag" \]; then tagged=true; fi/);
+  assert.match(releaseJobs.publish, /if \[ "\$ref" = "refs\/tags\/\$TAG" \]; then\n\s+echo "::error::[^\n]*\n\s+exit 1/);
+  assert.match(releaseJobs.publish, /gh api "repos\/\$GH_REPO\/commits\/tags\/\$TAG"/);
 });
 
 test("a release this run did not make stops the run when this push raised the version", () => {
@@ -223,7 +234,7 @@ test("a packed package is read again in the publish job, before it is attested o
   assert.equal(publish.match(/bun publish/g).length, 1, "Bun publishes in one place");
   assert.match(publish, /^ {10}NPM_CONFIG_TOKEN: \$\{\{ github\.token \}\}$/m);
   // The build job makes the same check right after packing, so a refusal comes before the approval.
-  assert.match(releaseJobs.build, /bun pm pack --ignore-scripts [^\n]*\n\s+bun \.\.\/workflows\/scripts\/release-package\.mjs "\$RUNNER_TEMP\/release\/files"\/\*\.tgz "\$NAME" "\$VERSION"\n/);
+  assert.match(releaseJobs.build, /bun pm pack --ignore-scripts [^\n]*\n\s+bun "\$GITHUB_WORKSPACE\/workflows\/scripts\/release-package\.mjs" "\$RUNNER_TEMP\/release\/files"\/\*\.tgz "\$NAME" "\$VERSION"\n/);
   assert.doesNotMatch(publish, /working-directory:/);
 });
 
@@ -257,7 +268,7 @@ test("every job stops before any checkout when it cannot tell where its scripts 
 
 test("the workflow creates its own tag at the commit it built, and refuses one that already exists", () => {
   const publish = releaseJobs.publish;
-  assert.match(publish, /gh release create "v\$VERSION" "\$\{assets\[@\]\}" \\\n\s+--target "\$GITHUB_SHA"/);
+  assert.match(publish, /gh release create "\$TAG" "\$\{assets\[@\]\}" \\\n\s+--target "\$GITHUB_SHA"/);
   assert.doesNotMatch(release, /--verify-tag/);
   const order = ["The release environment is still the owner's", "Exactly what was built", "The packed package is the one main describes", "The tag does not exist yet", "actions/attest@", "bun publish", "gh release create", "The published tag points at this commit"];
   const positions = order.map((marker) => publish.indexOf(marker));

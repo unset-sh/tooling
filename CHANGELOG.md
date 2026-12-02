@@ -5,6 +5,12 @@ approved release raises `package.json` and renames the heading to that version.
 
 ## Unreleased
 
+- **Package releases from a monorepo:** `releases-package.yml` takes an optional `directory`, the package's
+  folder, and `tag-prefix`, put before `v<version>` in the tag and release title (`brand-v0.1.2`). Both are
+  checked as plain names before anything reads them. Install, check and build still run from the repository
+  root; the package's `package.json` and `CHANGELOG.md` are read, and it is packed, in `directory`. The new
+  `tag` output names the release. With both omitted, a release behaves as before.
+
 - **Policy checks run in a merge queue:** `ci-branch-policy.yml` and `ci-pr-policy.yml` accept `merge_group`
   events, so a repository can require them with a merge queue. A pull request passes both before it can join
   the queue; on the queue entry they check its repository, target branch and GitHub's queue ref, and the

@@ -40,11 +40,16 @@ An existing version tag without a corresponding GitHub release must be reconcile
 | `build` | String | Empty | Optional consumer command producing release files. |
 | `files` | String | Empty | Repository-relative directory whose direct files are attached and attested. |
 | `npm-package` | Boolean | `false` | Pack, attest, attach, and publish the npm package to GitHub Packages. |
+| `directory` | String | `.` | The package's folder, for a repository holding several packages, such as `packages/brand`. Its `package.json` and `CHANGELOG.md` are read and the package is packed there. Install, check and build still run from the repository root. |
+| `tag-prefix` | String | Empty | Text before `v<version>` in the tag and release title, so each package of one repository keeps its own tags: `brand-` gives `brand-v1.2.3`. Lower-case letters, digits and hyphens, ending in a hyphen. |
 
 | Output | Meaning |
 | --- | --- |
 | `version` | Version read from `package.json`. |
+| `tag` | The tag this version is released under: `tag-prefix`, then `v<version>`. |
 | `released` | The string `true` when the publish job completes successfully. Treat no other value as evidence of publication. |
+
+A repository that releases several packages, such as a monorepo, calls the workflow once per package, each with its own `directory`, a distinct `tag-prefix`, and a `check` that covers that package. Each caller's push filter names that package's `package.json`. The release environment is shared, and the changes listed for approval run from that package's previous release.
 
 With no artifact inputs, the result is a version tag and release page; there is no attached file to verify. With `files`, each accepted direct file becomes an attested release asset. With `npm-package: true`, the packed package is also an asset and is published to GitHub Packages.
 
