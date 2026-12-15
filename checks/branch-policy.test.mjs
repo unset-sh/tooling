@@ -16,7 +16,7 @@ function pullRequest(base = "staging", head = "feature", headRepository = reposi
   } };
 }
 
-function run(t, event, eventName = "pull_request", flow = "staged") {
+function run(t, event, eventName = "pull_request", flow = "staged", workBranches = "staging") {
   assert.ok(existsSync(workflow), "the reusable branch-policy workflow must exist");
   const [version, ...scripts] = runBlocks(readFileSync(workflow, "utf8"));
   assert.equal(version, 'test "$(bun --version)" = 1.4.4', "the policy runs on the pinned Bun, not the runner's latest");
@@ -32,6 +32,7 @@ function run(t, event, eventName = "pull_request", flow = "staged") {
     cwd: folder, encoding: "utf8", env: {
       GITHUB_EVENT_PATH: eventPath, GITHUB_EVENT_NAME: eventName, GITHUB_REPOSITORY: repository,
       ...(flow === null ? {} : { FLOW: flow }),
+      ...(workBranches === null ? {} : { WORK_BRANCHES: workBranches }),
     },
   });
 }
@@ -70,6 +71,43 @@ test("main flow accepts feature, fork and staging heads into main only", (t) => 
     assert.match(result.stderr, /must target main/);
   }
   assert.equal(run(t, pullRequest("main"), "push", "main").status, 1);
+});
+
+test("the policy step reads its work branches only from the workflow input, defaulting to staging", () => {
+  const yaml = readFileSync(workflow, "utf8");
+  assert.match(yaml, /\n      work-branches:\n(?:        #.*\n)*        type: string\n        default: staging\n/);
+  assert.match(yaml, /\n          WORK_BRANCHES: \$\{\{ inputs\.work-branches \}\}\n/);
+});
+
+test("listed work branches accept feature and fork work and merge queues in the staged flow", (t) => {
+  for (const base of ["staging", "chat"]) {
+    for (const headRepository of [repository, "contributor/example"]) {
+      const result = run(t, pullRequest(base, "feature", headRepository), "pull_request", "staged", "staging,chat");
+      assert.equal(result.status, 0, result.stderr);
+    }
+    assert.equal(run(t, mergeGroup(base), "merge_group", "staged", "staging,chat").status, 0);
+  }
+  const unlisted = run(t, pullRequest("chat"));
+  assert.equal(unlisted.status, 1);
+  assert.match(unlisted.stderr, /must target staging or main/);
+  assert.equal(run(t, mergeGroup("chat"), "merge_group").status, 1);
+  const promotion = run(t, pullRequest("main", "chat"), "pull_request", "staged", "staging,chat");
+  assert.equal(promotion.status, 1);
+  assert.match(promotion.stderr, /same-repository staging/);
+  const queuedPromotion = run(t, mergeGroup("main"), "merge_group", "staged", "staging,chat");
+  assert.equal(queuedPromotion.status, 1);
+  assert.match(queuedPromotion.stderr, /promote to main by pull request/);
+});
+
+test("missing or malformed work branches fail closed", (t) => {
+  for (const workBranches of [null, "", "main", "staging,main", "staging,", ",staging", "staging,staging", "Staging",
+    "staging, chat", "feat/x", "-chat", "chat-", "a--b"]) {
+    for (const event of [pullRequest("staging"), pullRequest("main", "staging")]) {
+      const result = run(t, event, "pull_request", "staged", workBranches);
+      assert.equal(result.status, 1, String(workBranches));
+      assert.match(result.stderr, /Invalid work branches/);
+    }
+  }
 });
 
 test("a missing or unknown flow fails closed", (t) => {

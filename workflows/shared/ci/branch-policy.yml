@@ -17,6 +17,10 @@ on:
         # main: the repository has no staging branch, and every pull request targets main.
         type: string
         default: staged
+      work-branches:
+        # staged flow only: comma-separated branches that accept work from any branch or fork and may run a merge queue.
+        type: string
+        default: staging
 
 permissions: {}
 
@@ -38,6 +42,7 @@ jobs:
         if: github.event_name != 'workflow_dispatch'
         env:
           FLOW: ${{ inputs.flow }}
+          WORK_BRANCHES: ${{ inputs.work-branches }}
         # Read GitHub's event as data. No checkout, repository code, token or API call is needed.
         # This checks branch origin, not whether a human is using the GitHub account.
         shell: bun {0}
@@ -53,13 +58,18 @@ jobs:
             catch { throw new Error('Cannot read valid pull request event JSON.'); }
             const repository = process.env.GITHUB_REPOSITORY;
             const text = value => typeof value === 'string' && value.length > 0;
+            const workBranches = (process.env.WORK_BRANCHES ?? '').split(',');
+            if (workBranches.some(name => !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name === 'main') ||
+                new Set(workBranches).size !== workBranches.length) {
+              throw new Error('Invalid work branches.');
+            }
             if (eventName === 'merge_group') {
               // A queue entry holds pull requests that already passed this check to join the queue
               // (docs.github.com, "Managing a merge queue"). Its payload names no pull request or head
               // branch, so it is checked for what it carries: the target branch and GitHub's queue ref.
               // A promotion into main is never queued in the staged flow, because its head cannot be checked here.
               const group = event?.merge_group;
-              const base = /^refs\/heads\/(staging|main)$/.exec(group?.base_ref ?? '')?.[1];
+              const base = /^refs\/heads\/([a-z0-9]+(?:-[a-z0-9]+)*)$/.exec(group?.base_ref ?? '')?.[1];
               if (!text(repository) || event?.repository?.full_name !== repository || !base ||
                   !text(group?.head_ref) || !group.head_ref.startsWith(`refs/heads/gh-readonly-queue/${base}/`) ||
                   !/^[a-f0-9]{40}$/.test(group?.head_sha ?? '')) {
@@ -69,7 +79,7 @@ jobs:
               if (flow === 'main') {
                 if (base !== 'main') throw new Error('Pull requests must target main.');
               } else if (flow === 'staged') {
-                if (base !== 'staging') throw new Error('Only a queue into staging is supported; promote to main by pull request.');
+                if (!workBranches.includes(base)) throw new Error('Only a queue into a work branch is supported; promote to main by pull request.');
               } else {
                 throw new Error('Unknown branch flow.');
               }
@@ -85,8 +95,8 @@ jobs:
               if (flow === 'main') {
                 if (pr.base.ref !== 'main') throw new Error('Pull requests must target main.');
               } else if (flow === 'staged') {
-                if (pr.base.ref !== 'staging' && pr.base.ref !== 'main') {
-                  throw new Error('Pull requests must target staging or main.');
+                if (pr.base.ref !== 'main' && !workBranches.includes(pr.base.ref)) {
+                  throw new Error(`Pull requests must target ${workBranches.join(', ')} or main.`);
                 }
                 if (pr.base.ref === 'main' &&
                     (pr.head.ref !== 'staging' || pr.head.repo.full_name !== repository)) {
