@@ -1259,6 +1259,24 @@ Validate normal pull-request branch relationships for staged or main-only reposi
 
 **What it does**
 
+1. For ordinary PR events, read GitHub event metadata without checkout. With the default flow staged, require a listed work branch (work-branches, default staging) or main as the base, and only same-repository staging for main; with flow main, require main as the base from any branch or fork. An unknown flow or an invalid work-branches list fails.
+2. For generated dispatches, refuse foreign repository, branch, head or helper identities before anonymously fetching the central validator at the running workflow commit.
+3. Validate actual API PR metadata, current head/base and the complete generated-only change proof for docs imports or the organisation map before reporting the same required check.
+
+**Produces**
+
+- The stable Validate branch policy job result, failing on malformed events, an unknown flow, invalid work branches, unsupported generated identities, source proof failures or ref movement.
+
+[Reviewed source at 7abdb715fcc7](https://github.com/unset-sh/tooling/blob/7abdb715fcc7a7ddfc0c8b231387ec4d771a866e/.github/workflows/ci-branch-policy.yml).
+
+Source SHA-256: `6c11bfaecdaac790e6b22630455319004b9fea6374df95a7c842b30bbeb25094`.
+
+#### Additional reviewed version 1
+
+Validate normal pull-request branch relationships for staged or main-only repositories, and narrowly verified generated-PR dispatches, without granting the policy job token permissions.
+
+**What it does**
+
 1. For ordinary PR events, read GitHub event metadata without checkout. With the default flow staged, require staging or main as the base and only same-repository staging for main; with flow main, require main as the base from any branch or fork. An unknown flow fails.
 2. For generated dispatches, refuse foreign repository, branch, head or helper identities before anonymously fetching the central validator at the running workflow commit.
 3. Validate actual API PR metadata, current head/base and the complete generated-only change proof for docs imports or the organisation map before reporting the same required check.
@@ -1271,7 +1289,7 @@ Validate normal pull-request branch relationships for staged or main-only reposi
 
 Source SHA-256: `734c4fc523415b08938f15d1d96871a2836866a471380cba87194228a0922246`.
 
-#### Additional reviewed version 1
+#### Additional reviewed version 2
 
 Validate normal pull-request branch relationships for staged or main-only repositories, and narrowly verified generated-PR dispatches, without granting the policy job token permissions.
 
@@ -1289,7 +1307,7 @@ Validate normal pull-request branch relationships for staged or main-only reposi
 
 Source SHA-256: `377811cb9f321bfdb2f1da5f987ccbd5bdab7f491d131490fb1badaf5d4c4e40`.
 
-#### Additional reviewed version 2
+#### Additional reviewed version 3
 
 Validate normal pull-request branch relationships and narrowly verified generated-PR dispatches without granting the policy job token permissions.
 
@@ -1307,7 +1325,7 @@ Validate normal pull-request branch relationships and narrowly verified generate
 
 Source SHA-256: `2365d1362d70ca9e830166d2cecdc7c8f6846d8f10186edc84d6459bb9cafd66`.
 
-#### Additional reviewed version 3
+#### Additional reviewed version 4
 
 Validate that feature work enters staging and only same-repository staging promotes to main.
 
