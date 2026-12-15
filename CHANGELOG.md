@@ -5,6 +5,12 @@ approved release raises `package.json` and renames the heading to that version.
 
 ## Unreleased
 
+- **Long-lived work branches:** `ci-branch-policy.yml` takes an optional `work-branches`, a comma-separated
+  list of branches that accept pull requests from any branch or fork and may run a merge queue in the staged
+  flow. It defaults to `staging`, so existing callers behave as before. Add a branch such as `chat` with
+  `work-branches: staging,chat`. Only same-repository `staging` still promotes to `main`; `main` cannot be
+  listed, and an invalid list fails the check.
+
 - **Package releases from a monorepo:** `releases-package.yml` takes an optional `directory`, the package's
   folder, and `tag-prefix`, put before `v<version>` in the tag and release title (`brand-v0.1.2`). Both are
   checked as plain names before anything reads them. Install, check and build still run from the repository

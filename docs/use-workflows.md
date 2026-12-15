@@ -96,8 +96,13 @@ without checking out or executing consumer code. Its `flow` input names the repo
 | `staged` (default) | Repositories with `staging` and stable `main` | Feature branches or forks into `staging`; only `staging` from the same repository into `main` |
 | `main` | Repositories that work directly on `main` (org-0010: tooling, agent-kit, .github, docs) | Any branch or fork into `main`; every other base fails |
 
-Missing event metadata, another base branch, a non-PR event or an unknown `flow` value fails the check. The
-generated-dispatch path for documentation imports and the organisation map does not read `flow`.
+In the `staged` flow, `work-branches` lists the branches that accept work from any branch or fork, comma
+separated with no spaces. It defaults to `staging`. A repository with a long-lived feature branch adds it,
+for example `staging,chat`; only `staging` still promotes to `main`. Each name is lower-case letters and digits
+with single dashes between groups, and `main` cannot be listed.
+
+Missing event metadata, another base branch, a non-PR event, an unknown `flow` value or an invalid
+`work-branches` list fails the check. The generated-dispatch path for documentation imports and the organisation map does not read `flow`.
 
 ### With a merge queue
 
@@ -107,7 +112,7 @@ GitHub admits a pull request to the queue only once it has passed every required
 policy checks have already run on the pull request itself. A queue entry names no pull request, so on
 `merge_group` the two checks verify what the entry carries:
 
-- branch policy: the queue targets `staging` in the `staged` flow, or `main` in the `main` flow, and its
+- branch policy: the queue targets a listed work branch in the `staged` flow, or `main` in the `main` flow, and its
   head ref is GitHub's `gh-readonly-queue/<base>/` ref. A queue into `main` in the staged flow fails,
   because a promotion's head branch cannot be checked from the entry; promote by pull request.
 - PR policy: the entry belongs to this repository, its head ref is the queue ref for its base, and its head
@@ -129,12 +134,13 @@ jobs:
     permissions: {}
     # with:
     #   flow: main  # only in a repository with no staging branch
+    #   work-branches: staging,chat  # staged flow: extra branches that accept work
 ```
 
 Switch a repository to `flow: main` only after its default branch is `main` and its staging branch rules are
 gone; until then the staged rules keep refusing feature PRs into `main`. `flow` lives in the caller, and a
 `pull_request` run uses the caller from the PR's own merge ref, so a PR in a staged repository that adds
-`flow: main` passes its own check. Review any change to that line as a branch-policy change.
+`flow: main` passes its own check. Review any change to that line, or to `work-branches`, as a branch-policy change.
 
 Do not add path or base-branch filters: all PRs need the check, including retargeted PRs. The reusable job
 name is `Validate branch policy`; with caller job `policy`, expect `policy / Validate branch policy` and
