@@ -1,5 +1,7 @@
 # tooling
 
+The separate documentation website has been retired. This repository no longer runs its documentation-export caller. Reusable export/import helpers remain for historical pinned consumers until the tooling redesign; ordinary CI continues to run all checks.
+
 Shared developer tooling for unset.sh: reusable checks, protected releases, and documentation exports.
 Each repository keeps a small caller with its own events, permissions, inputs, and project commands.
 

@@ -50,10 +50,6 @@
       "output": ".github/workflows/ci-self.yml"
     },
     {
-      "source": "workflows/tooling/docs/self.yml",
-      "output": ".github/workflows/automation-docs-self.yml"
-    },
-    {
       "source": "workflows/tooling/release/self.yml",
       "output": ".github/workflows/releases-self.yml"
     },

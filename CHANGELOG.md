@@ -1,3 +1,7 @@
+# Documentation publishing retirement
+
+Removed the local documentation-export caller after deletion of unset-sh/docs. CI remains in ci-self.yml; shared workflows and historical pins are unchanged.
+
 # Changelog
 
 Each entry describes changes for a repository calling these workflows. Unreleased changes stay below until an
